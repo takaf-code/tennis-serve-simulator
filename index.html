@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>テニスサーブシミュレーター</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#ffffff;
+        --accent:#167a46;
+        --accent-dark:#0f5c33;
+        --light:#e2f2e8;
+        --surface:#f2f6f3;
+        --line:#dde6df;
+        --ink:#16241b;
+        --sub:#5f6f64;
+        --red:#c0392b;
+        --red-bg:#fdecea;
+        --amber:#9a6a00;
+        --amber-bg:#fdf3d7;
+        --ball:#d8e021;
+      }
+      *{box-sizing:border-box;}
+      html{-webkit-text-size-adjust:100%;}
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"M PLUS 1p","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+        line-height:1.6;
+      }
+      button{font-family:inherit;cursor:pointer;min-height:44px;}
+      .wrap{max-width:560px;margin:0 auto;padding:14px 14px 40px;}
+
+      /* ---------- intro ---------- */
+      .intro{padding:6px 2px 10px;}
+      .intro h1{
+        font-size:clamp(24px,6.4vw,32px);
+        font-weight:900;
+        line-height:1.3;
+        margin:0 0 6px;
+        letter-spacing:.01em;
+      }
+      .intro h1 .hl{color:var(--accent);}
+      .intro p{margin:0;font-size:15px;color:var(--sub);font-weight:500;}
+      .intro p b{color:var(--ink);}
+
+      /* ---------- goal / score (always visible) ---------- */
+      .scoreboard{
+        position:sticky;top:0;z-index:20;
+        background:var(--bg);
+        border:2px solid var(--accent);
+        border-radius:14px;
+        padding:12px 14px 10px;
+        margin:8px 0 14px;
+        box-shadow:0 4px 14px rgba(22,122,70,.10);
+      }
+      .goal-line{
+        font-size:16px;font-weight:900;line-height:1.45;margin:0 0 2px;
+      }
+      .goal-line .big{color:var(--accent);font-size:20px;}
+      .avg-line{font-size:13px;color:var(--sub);font-weight:700;margin:0 0 8px;}
+      .score-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+      .score-num{font-size:40px;font-weight:900;line-height:1;color:var(--accent-dark);white-space:nowrap;}
+      .score-num small{font-size:16px;color:var(--sub);font-weight:800;}
+      .score-meta{font-size:13px;font-weight:700;color:var(--sub);line-height:1.5;}
+      .dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px;}
+      .dot{
+        width:24px;height:24px;border-radius:50%;
+        border:2px solid var(--line);
+        background:var(--surface);
+        display:flex;align-items:center;justify-content:center;
+        font-size:12px;font-weight:900;color:var(--sub);
+      }
+      .dot.won{background:var(--accent);border-color:var(--accent);color:#fff;}
+      .dot.lost{background:#fff;border-color:var(--red);color:var(--red);}
+      .dot.now{border-color:var(--accent);background:var(--light);color:var(--accent-dark);animation:pulse 1.2s ease-in-out infinite;}
+      @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.15);}}
+      @media (prefers-reduced-motion: reduce){
+        .dot.now{animation:none;}
+        *{transition:none !important;}
+      }
+
+      /* ---------- serve status banner ---------- */
+      .serve-status{
+        border-radius:12px;
+        padding:10px 14px;
+        font-weight:900;font-size:17px;
+        text-align:center;
+        margin:0 0 12px;
+        background:var(--light);
+        color:var(--accent-dark);
+        border:1.5px solid var(--accent);
+      }
+      .serve-status.second{
+        background:var(--amber-bg);
+        color:var(--amber);
+        border-color:#d9a400;
+      }
+      .serve-status small{display:block;font-size:12.5px;font-weight:700;margin-top:2px;}
+
+      /* ---------- step labels ---------- */
+      .step{
+        display:flex;align-items:center;gap:8px;
+        font-size:16px;font-weight:900;margin:18px 0 8px;
+      }
+      .step .no{
+        background:var(--accent);color:#fff;
+        width:26px;height:26px;border-radius:50%;
+        display:inline-flex;align-items:center;justify-content:center;
+        font-size:15px;flex:none;
+      }
+      .step .hint{font-size:12.5px;color:var(--sub);font-weight:700;}
+
+      /* ---------- court ---------- */
+      .court-box{
+        background:var(--surface);
+        border:1.5px solid var(--line);
+        border-radius:14px;
+        padding:10px;
+      }
+      .court-box svg{display:block;width:100%;height:auto;}
+      .zone{cursor:pointer;}
+      .zone rect.body{fill:#ffffff;stroke:var(--line);stroke-width:2;transition:fill .15s;}
+      .zone text{pointer-events:none;}
+      .zone.sel rect.body{fill:var(--accent);}
+      .zone.sel .zname{fill:#ffffff;}
+      .zone.sel .zsub{fill:#cdeeda;}
+      .zone:focus-visible{outline:3px solid var(--accent-dark);outline-offset:2px;}
+      .course-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px;}
+      .course-btn{
+        border:2px solid var(--line);background:#fff;border-radius:12px;
+        padding:10px 4px 8px;text-align:center;
+        font-size:16px;font-weight:900;color:var(--ink);line-height:1.3;
+      }
+        /* touch */
+      .course-btn .pct{display:block;font-size:12px;color:var(--sub);font-weight:700;margin-top:2px;}
+      .course-btn.sel{border-color:var(--accent);background:var(--light);color:var(--accent-dark);}
+      .course-btn.sel .pct{color:var(--accent-dark);}
+
+      /* ---------- speed ---------- */
+      .speed-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+      .speed-btn{
+        border:2px solid var(--line);background:#fff;border-radius:14px;
+        padding:12px 8px 10px;text-align:center;color:var(--ink);line-height:1.15;
+      }
+      .speed-btn .km{font-size:34px;font-weight:900;letter-spacing:-.01em;}
+      .speed-btn .unit{font-size:14px;font-weight:800;color:var(--sub);}
+      .speed-btn .mph{display:block;font-size:12.5px;color:var(--sub);font-weight:700;margin-top:3px;}
+      .speed-btn .tag{display:inline-block;font-size:11.5px;font-weight:800;color:var(--accent-dark);background:var(--light);border-radius:999px;padding:1px 9px;margin-top:5px;}
+      .speed-btn.sel{border-color:var(--accent);background:var(--light);}
+      .speed-btn.sel .km{color:var(--accent-dark);}
+      .speed-btn:disabled{opacity:.45;cursor:not-allowed;}
+      .second-note{
+        display:none;
+        background:var(--amber-bg);border:1.5px solid #d9a400;color:var(--amber);
+        border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:800;margin-top:10px;
+      }
+      .second-note.show{display:block;}
+
+      /* ---------- odds ---------- */
+      .odds{
+        display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px;
+      }
+      .odd{
+        background:var(--surface);border:1.5px solid var(--line);border-radius:12px;
+        padding:9px 6px 7px;text-align:center;
+      }
+      .odd .v{font-size:27px;font-weight:900;line-height:1.1;color:var(--accent-dark);}
+      .odd .v small{font-size:14px;}
+      .odd .k{font-size:11.5px;font-weight:800;color:var(--sub);line-height:1.4;}
+
+      /* ---------- serve button & result ---------- */
+      .serve-btn{
+        width:100%;margin-top:16px;
+        background:var(--accent);color:#fff;border:none;border-radius:16px;
+        font-size:23px;font-weight:900;
+        padding:18px 12px;
+        box-shadow:0 6px 0 var(--accent-dark);
+        transition:transform .08s, box-shadow .08s, background .15s;
+      }
+      .serve-btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--accent-dark);}
+      .serve-btn:disabled{background:#9db8a8;box-shadow:0 6px 0 #7d9a89;cursor:wait;}
+      .serve-btn.next{background:var(--accent-dark);}
+
+      .result{
+        display:none;
+        margin-top:16px;border-radius:14px;padding:16px 14px;text-align:center;
+        border:2px solid var(--line);background:var(--surface);
+      }
+      .result.show{display:block;}
+      .result .r-main{font-size:clamp(24px,6.6vw,32px);font-weight:900;line-height:1.3;margin:0;}
+      .result .r-sub{font-size:14px;font-weight:700;color:var(--sub);margin:6px 0 0;}
+      .result.win{border-color:var(--accent);background:var(--light);}
+      .result.win .r-main{color:var(--accent-dark);}
+      .result.lose{border-color:var(--red);background:var(--red-bg);}
+      .result.lose .r-main{color:var(--red);}
+      .result.fault{border-color:#d9a400;background:var(--amber-bg);}
+      .result.fault .r-main{color:var(--amber);}
+
+      .live-stats{
+        display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;
+        font-size:13px;font-weight:800;color:var(--sub);
+      }
+      .live-stats span{background:var(--surface);border:1.5px solid var(--line);border-radius:999px;padding:4px 11px;}
+      .live-stats b{color:var(--ink);}
+
+      /* ---------- final ---------- */
+      .final{display:none;margin-top:20px;}
+      .final.show{display:block;}
+      .final-card{
+        border:2.5px solid var(--accent);border-radius:16px;
+        padding:20px 16px;text-align:center;background:var(--light);
+      }
+      .final-card.fail{border-color:var(--red);background:var(--red-bg);}
+      .final-card .f-points{font-size:64px;font-weight:900;line-height:1;color:var(--accent-dark);}
+      .final-card.fail .f-points{color:var(--red);}
+      .final-card .f-points small{font-size:22px;color:var(--sub);}
+      .final-card .f-verdict{font-size:clamp(21px,5.8vw,26px);font-weight:900;margin:8px 0 4px;line-height:1.4;}
+      .final-card .f-note{font-size:14px;font-weight:700;color:var(--sub);margin:0;}
+      table.cmp{
+        width:100%;border-collapse:collapse;margin-top:16px;font-size:14.5px;
+        background:#fff;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;
+      }
+      table.cmp th,table.cmp td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:right;}
+      table.cmp th:first-child,table.cmp td:first-child{text-align:left;font-weight:800;}
+      table.cmp thead th{background:var(--surface);font-size:13px;color:var(--sub);font-weight:900;}
+      table.cmp tbody td.you{font-weight:900;color:var(--accent-dark);font-size:17px;}
+      table.cmp tr:last-child th,table.cmp tr:last-child td{border-bottom:none;}
+      .again-btn{
+        width:100%;margin-top:16px;
+        background:var(--accent);color:#fff;border:none;border-radius:16px;
+        font-size:21px;font-weight:900;padding:16px 12px;
+        box-shadow:0 6px 0 var(--accent-dark);
+      }
+      .again-btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--accent-dark);}
+
+      /* ---------- info sections ---------- */
+      .info{margin-top:34px;border-top:2px solid var(--line);padding-top:20px;}
+      .info h2{font-size:19px;font-weight:900;margin:0 0 10px;}
+      .info h3{font-size:15.5px;font-weight:900;margin:18px 0 6px;color:var(--accent-dark);}
+      .info p,.info li{font-size:14px;color:var(--ink);}
+      .info p{margin:0 0 8px;}
+      .info ul{margin:4px 0 10px;padding-left:20px;}
+      .info li{margin-bottom:5px;}
+      .info .model-note{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;}
+      .info .model-note p:last-child{margin-bottom:0;}
+      .info a{color:var(--accent-dark);font-weight:700;word-break:break-all;}
+      .src-list{list-style:none;padding:0;margin:6px 0;}
+      .src-list li{margin-bottom:12px;font-size:13.5px;}
+      .src-list .src-title{font-weight:900;display:block;font-size:14px;}
+      .foot-note{font-size:12.5px;color:var(--sub);margin-top:16px;}
+      .num{font-weight:900;color:var(--accent-dark);}
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+
+      <div class="intro">
+        <h1>コースと速度を選んで、<span class="hl">サーブを打つ</span>ゲーム</h1>
+        <p>あなたはサーバー。<b>10ポイント</b>のサービスゲームで、1球ごとに<b>コース</b>と<b>速度</b>を選んで打ちます。確率は実測データをもとに、一部をモデルで補正して作っています。</p>
+      </div>
+
+      <!-- always-visible goal + score -->
+      <section class="scoreboard" aria-label="目標と現在のスコア">
+        <p class="goal-line">クリア条件：10ポイント中 <span class="big">7ポイント以上</span> でサービスゲームをキープ！</p>
+        <p class="avg-line">目安：プロの平均は10本中6.4本（サービスポイント取得率64.0%）</p>
+        <div class="score-row">
+          <div class="score-num"><span id="scoreWon">0</span><small> / 10 ポイント</small></div>
+          <div class="score-meta" id="scoreMeta">あと7ポイントでキープ<br />残り10ポイント（0消化）</div>
+        </div>
+        <div class="dots" id="dots" aria-hidden="true"></div>
+      </section>
+
+      <div id="playArea">
+        <div class="serve-status" id="serveStatus">
+          ファーストサーブ
+          <small id="serveStatusSub">コースと速度を選んで「サーブを打つ」を押そう</small>
+        </div>
+
+        <h2 class="step"><span class="no">1</span>コースを選ぶ <span class="hint">サービスボックスの図をタップ</span></h2>
+        <div class="court-box">
+          <svg viewBox="0 0 320 400" role="group" aria-label="サービスボックスのコース選択図">
+            <!-- court frame -->
+            <rect x="14" y="10" width="292" height="380" rx="6" fill="#ffffff" stroke="#dde6df" stroke-width="2"/>
+            <!-- opponent baseline area -->
+            <line x1="14" y1="58" x2="306" y2="58" stroke="#dde6df" stroke-width="2"/>
+            <!-- service boxes -->
+            <rect x="60" y="58" width="200" height="118" fill="none" stroke="#167a46" stroke-width="2"/>
+            <line x1="160" y1="58" x2="160" y2="176" stroke="#167a46" stroke-width="2"/>
+            <!-- net -->
+            <line x1="14" y1="216" x2="306" y2="216" stroke="#16241b" stroke-width="5"/>
+            <text x="160" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6f64">ネット</text>
+            <!-- zones: left box = target box, split into 3 strips -->
+            <g class="zone" id="zone-wide" data-course="wide" tabindex="0" role="button" aria-label="ワイドを選ぶ">
+              <rect class="body" x="62" y="60" width="64" height="114" rx="4"/>
+              <text class="zname" x="94" y="102" text-anchor="middle" font-size="14.5" font-weight="900" fill="#16241b">ワイド</text>
+              <text class="zsub" x="94" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5f6f64">取得率</text>
+              <text class="zsub" x="94" y="138" text-anchor="middle" font-size="12.5" font-weight="900" fill="#5f6f64">75.5%</text>
+            </g>
+            <g class="zone" id="zone-body" data-course="body" tabindex="0" role="button" aria-label="ボディを選ぶ">
+              <rect class="body" x="128" y="60" width="64" height="114" rx="4"/>
+              <text class="zname" x="160" y="102" text-anchor="middle" font-size="14.5" font-weight="900" fill="#16241b">ボディ</text>
+              <text class="zsub" x="160" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5f6f64">取得率</text>
+              <text class="zsub" x="160" y="138" text-anchor="middle" font-size="12.5" font-weight="900" fill="#5f6f64">64.1%</text>
+            </g>
+            <g class="zone" id="zone-t" data-course="t" tabindex="0" role="button" aria-label="センター（T）を選ぶ">
+              <rect class="body" x="194" y="60" width="64" height="114" rx="4"/>
+              <text class="zname" x="226" y="94" text-anchor="middle" font-size="14.5" font-weight="900" fill="#16241b">センター</text>
+              <text class="zname" x="226" y="112" text-anchor="middle" font-size="12" font-weight="900" fill="#16241b">（T）</text>
+              <text class="zsub" x="226" y="128" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5f6f64">取得率</text>
+              <text class="zsub" x="226" y="146" text-anchor="middle" font-size="12.5" font-weight="900" fill="#5f6f64">75.0%</text>
+            </g>
+            <!-- fault marker -->
+            <g id="faultMark" style="display:none">
+              <line x1="-9" y1="-9" x2="9" y2="9" stroke="#c0392b" stroke-width="5" stroke-linecap="round"/>
+              <line x1="9" y1="-9" x2="-9" y2="9" stroke="#c0392b" stroke-width="5" stroke-linecap="round"/>
+            </g>
+            <!-- server -->
+            <circle cx="160" cy="368" r="10" fill="#16241b"/>
+            <text x="160" y="356" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5f6f64">あなた（サーバー）</text>
+            <!-- ball -->
+            <circle id="ball" cx="160" cy="352" r="9" fill="#d8e021" stroke="#8a9400" stroke-width="2"/>
+          </svg>
+          <div class="course-btns">
+            <button type="button" class="course-btn" data-course="wide">ワイド<span class="pct">入れば取得率 75.5%</span></button>
+            <button type="button" class="course-btn" data-course="body">ボディ<span class="pct">入れば取得率 64.1%</span></button>
+            <button type="button" class="course-btn" data-course="t">センター（T）<span class="pct">入れば取得率 75.0%</span></button>
+          </div>
+        </div>
+
+        <h2 class="step"><span class="no">2</span>速度を選ぶ <span class="hint">速いほど入りづらく、入れば強い</span></h2>
+        <div class="speed-grid" id="speedGrid">
+          <button type="button" class="speed-btn" data-speed="160">
+            <span class="km">160</span> <span class="unit">km/h</span>
+            <span class="mph">99 mph</span>
+            <span class="tag">入りやすい</span>
+          </button>
+          <button type="button" class="speed-btn" data-speed="180">
+            <span class="km">180</span> <span class="unit">km/h</span>
+            <span class="mph">112 mph</span>
+            <span class="tag">標準</span>
+          </button>
+          <button type="button" class="speed-btn" data-speed="200">
+            <span class="km">200</span> <span class="unit">km/h</span>
+            <span class="mph">124 mph</span>
+            <span class="tag">速い</span>
+          </button>
+          <button type="button" class="speed-btn" data-speed="220">
+            <span class="km">220</span> <span class="unit">km/h</span>
+            <span class="mph">137 mph</span>
+            <span class="tag">最速・一か八か</span>
+          </button>
+        </div>
+        <div class="second-note" id="secondNote">セカンドサーブは安全運転：速度は自動で抑えられます（コースの選択はそのまま）。入った場合の取得率は51.0%で固定です。</div>
+
+        <div class="odds" aria-label="選択中のサーブの確率">
+          <div class="odd"><div class="v" id="oddIn">–</div><div class="k">サーブが入る確率</div></div>
+          <div class="odd"><div class="v" id="oddAce">–</div><div class="k">エース率（入った球のうち）</div></div>
+          <div class="odd"><div class="v" id="oddWin">–</div><div class="k">入った場合のポイント取得率</div></div>
+        </div>
+
+        <button type="button" class="serve-btn" id="serveBtn">サーブを打つ</button>
+
+        <div class="result" id="resultBox" role="status" aria-live="polite">
+          <p class="r-main" id="resultMain"></p>
+          <p class="r-sub" id="resultSub"></p>
+        </div>
+
+        <div class="live-stats" id="liveStats">
+          <span>ファースト成功 <b id="lsFirst">0/0</b></span>
+          <span>エース <b id="lsAce">0本</b></span>
+          <span>ウィナー <b id="lsWinner">0本</b></span>
+          <span>ダブルフォルト <b id="lsDf">0回</b></span>
+        </div>
+      </div>
+
+      <!-- final results -->
+      <section class="final" id="finalArea" aria-label="最終結果">
+        <div class="final-card" id="finalCard">
+          <div class="f-points"><span id="finalPoints">0</span><small> / 10 ポイント</small></div>
+          <p class="f-verdict" id="finalVerdict"></p>
+          <p class="f-note" id="finalNote"></p>
+        </div>
+        <table class="cmp" aria-label="ツアー平均との比較">
+          <thead>
+            <tr><th>項目</th><th>あなた</th><th>ツアー平均</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>ファーストサーブ成功率</td><td class="you" id="cmpFirstIn">–</td><td>—</td></tr>
+            <tr><td>エース数（10ポイント中）</td><td class="you" id="cmpAces">–</td><td>—</td></tr>
+            <tr><td>ファーストサーブ取得率</td><td class="you" id="cmpFirstWin">–</td><td>71.9%</td></tr>
+            <tr><td>セカンドサーブ取得率</td><td class="you" id="cmpSecondWin">–</td><td>51.0%</td></tr>
+            <tr><td>サービスポイント取得率</td><td class="you" id="cmpAllWin">–</td><td>64.0%</td></tr>
+            <tr><td>サービスゲーム保持率（ツアー全体）</td><td class="you">—</td><td>80.1%</td></tr>
+          </tbody>
+        </table>
+        <p class="foot-note">ツアー平均はATPツアー 2023–2025 の集計値（出典は下記）。ファーストサーブ成功率とエース数には対応するツアー集計値がないため、比較列は「—」にしています。エース率の研究上の目安は、入ったファーストサーブの約11%です（180km/h時）。</p>
+        <button type="button" class="again-btn" id="againBtn">もう一度</button>
+      </section>
+
+      <!-- model -->
+      <section class="info" aria-label="確率モデルのしくみ">
+        <h2>確率モデルのしくみ</h2>
+        <p>このゲームの確率は、プロテニスの実データをもとに作っています。データがない部分だけ、モデルで補っています（補った部分はその旨を明記）。</p>
+
+        <h3>コース別のポイント取得率（ファーストサーブが入った場合）</h3>
+        <ul>
+          <li>ワイド：<span class="num">75.5%</span>／センター（T）：<span class="num">75.0%</span>／ボディ：<span class="num">64.1%</span></li>
+          <li>Infosys ATP Beyond The Numbers（ATP公式分析、トップ10選手・2011〜2019年のマスターズ1000等）の6地点データの両コート平均です。ワイドとTはほぼ互角で、ボディは約11ポイント低くなります。</li>
+        </ul>
+
+        <h3>ファーストサーブ成功率</h3>
+        <ul>
+          <li>180km/hで<span class="num">63%</span>（ウィンブルドン5セットマッチの研究値）を起点に、速度が10km/h上がるごとに<span class="num">−4ポイント</span>、下がるごとに<span class="num">+4ポイント</span>します。つまり160km/h＝71%、200km/h＝55%、220km/h＝47%です。</li>
+          <li>この速度補正は、実データが速度帯別に公開されていないための<span class="num">モデルによる補正</span>です。</li>
+        </ul>
+
+        <h3>ポイント取得率の速度補正</h3>
+        <ul>
+          <li>180km/hを基準に、速いほど最大<span class="num">+6ポイント</span>、遅いほど最大<span class="num">−6ポイント</span>の範囲で、コース別取得率に補正を加えます（160km/h＝−3、200km/h＝+3、220km/h＝+6）。上限は92%です。これも<span class="num">モデルによる補正</span>です。</li>
+        </ul>
+
+        <h3>エースとサービスウィナー</h3>
+        <ul>
+          <li>エース率（入ったファーストサーブのうち）：180km/hで<span class="num">11%</span>（ウィンブルドン研究のエース率11.2%が根拠）。160km/h＝6%、200km/h＝16%、220km/h＝22%は<span class="num">モデルによる内挿</span>です。</li>
+          <li>返球されなかったサーブ（アンスリターンド）の合計は、180km/hで<span class="num">34%</span>（Hawk-Eye研究の上位選手34.3%が根拠）になるよう設定し、エースとの差分をサービスウィナーとしています。他の速度では合計を160km/h＝26%、200km/h＝42%、220km/h＝50%と置く<span class="num">モデルによる補正</span>を加えています。</li>
+          <li>ラリーになった場合は、「コース別取得率＋速度補正」からエース／ウィナー分を差し引いた残りの確率で勝敗が決まります。</li>
+        </ul>
+
+        <h3>セカンドサーブ</h3>
+        <ul>
+          <li>成功率<span class="num">90%</span>は<span class="num">モデル値</span>です。入った場合のポイント取得率は<span class="num">51.0%</span>（ATPツアー平均 2023–2025）で固定し、コース・速度の補正はしない簡略化にしています。</li>
+          <li>セカンドサーブもフォルトするとダブルフォルトでポイントを失います。</li>
+        </ul>
+
+        <div class="model-note">
+          <p><b>比較用のツアー平均</b>（ATP 2023–2025、Jeff SackmannのATPデータセット集計）：ファーストサーブ取得率 <span class="num">71.9%</span>、セカンドサーブ取得率 <span class="num">51.0%</span>、サービスポイント取得率 <span class="num">64.0%</span>、サービスゲーム保持率 <span class="num">80.1%</span>。クリア条件の「7ポイント以上」は、この64.0%（＝10本中6.4本）を少し上回るラインに設定しています。</p>
+        </div>
+      </section>
+
+      <section class="info" aria-label="数字の出典">
+        <h2>数字の出典</h2>
+        <ul class="src-list">
+          <li>
+            <span class="src-title">コース別取得率（Infosys ATP Beyond The Numbers の分析記事）</span>
+            <a href="https://www.tenniscourtsmap.com/why-roger-federer-is-the-best-all-round-spot-server/" target="_blank" rel="noopener">https://www.tenniscourtsmap.com/why-roger-federer-is-the-best-all-round-spot-server/</a>
+          </li>
+          <li>
+            <span class="src-title">ツアー平均（ATP 2023–2025集計）</span>
+            <a href="https://thetennissite.com/from-challenger-to-atp-tour-by-the-numbers-what-changes-when-players-step-up/" target="_blank" rel="noopener">https://thetennissite.com/from-challenger-to-atp-tour-by-the-numbers-what-changes-when-players-step-up/</a>
+          </li>
+          <li>
+            <span class="src-title">ファースト成功率・エース率（ウィンブルドン5セットマッチ研究、PubMed）</span>
+            <a href="https://pubmed.ncbi.nlm.nih.gov/26960753/" target="_blank" rel="noopener">https://pubmed.ncbi.nlm.nih.gov/26960753/</a>
+          </li>
+          <li>
+            <span class="src-title">返球されなかったサーブの割合（Hawk-Eye研究、ISBS 2015）</span>
+            <a href="https://isbs2015.sciencesconf.org/58872/Whiteside_et_al.pdf" target="_blank" rel="noopener">https://isbs2015.sciencesconf.org/58872/Whiteside_et_al.pdf</a>
+          </li>
+        </ul>
+        <p><b>モデルによる補正</b>：ファースト成功率の速度補正（10km/hあたり±4ポイント）、ポイント取得率の速度補正（最大±6ポイント）、エース率の速度別内挿（160／200／220km/h）、返球されなかったサーブ割合の速度別補正、セカンドサーブ成功率90%は、実データが公開されていない部分を補うためのモデルです。セカンドサーブの取得率はコース・速度の補正をしない簡略化にしています。</p>
+        <p class="foot-note">図解スポーツ シミュレーター第4弾「テニスサーブシミュレーター」。このページはブラウザの中だけで動作し、外部への送信や保存は行いません。</p>
+      </section>
+
+    </main>
+
+    <script>
+      (function(){
+        "use strict";
+        // ---------- probability model ----------
+        var BASE_WIN = { wide: 0.755, body: 0.641, t: 0.750 };
+        var COURSE_NAME = { wide: "ワイド", body: "ボディ", t: "センター（T）" };
+        var SPEEDS = [160, 180, 200, 220];
+        var IN_RATE = { 160: 0.71, 180: 0.63, 200: 0.55, 220: 0.47 };       // 63% @180, ±4pt / 10km/h (model)
+        var ACE_RATE = { 160: 0.06, 180: 0.11, 200: 0.16, 220: 0.22 };      // 11% @180 (research 11.2%), others interpolated (model)
+        var UNRET_RATE = { 160: 0.26, 180: 0.34, 200: 0.42, 220: 0.50 };    // 34% @180 (research 34.3%), others model
+        var SPEED_ADJ = { 160: -0.03, 180: 0, 200: 0.03, 220: 0.06 };       // max ±6pt (model)
+        var SECOND_IN = 0.90;                                               // model value
+        var SECOND_WIN = 0.510;                                             // ATP tour average 2023-2025
+        var ZONE_POS = { wide: {x:94, y:117}, body: {x:160, y:117}, t: {x:226, y:117} };
+        var SERVER = { x: 160, y: 352 };
+
+        function winIfIn(course, speed){
+          var w = BASE_WIN[course] + SPEED_ADJ[speed];
+          if (w > 0.92) w = 0.92;
+          if (w < 0.05) w = 0.05;
+          return w;
+        }
+        function pct(x){ return Math.round(x * 1000) / 10; }
+        function fmtPct(x){ var v = pct(x); return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + "%"; }
+
+        // ---------- state ----------
+        var state;
+        function freshState(){
+          return {
+            course: "wide",
+            speed: 180,
+            phase: "first",        // 'first' | 'second'
+            busy: false,
+            pointOver: false,
+            finished: false,
+            played: 0,              // completed points
+            won: 0,
+            results: [],            // 'won' | 'lost' per completed point
+            firstAtt: 0, firstIn: 0, firstWonPts: 0,
+            secondAtt: 0, secondIn: 0, secondWonPts: 0,
+            aces: 0, winners: 0, doubleFaults: 0
+          };
+        }
+        state = freshState();
+
+        // ---------- elements ----------
+        function $(id){ return document.getElementById(id); }
+        var ball = $("ball"), faultMark = $("faultMark");
+        var serveBtn = $("serveBtn"), resultBox = $("resultBox");
+        var resultMain = $("resultMain"), resultSub = $("resultSub");
+        var serveStatus = $("serveStatus"), serveStatusSub = $("serveStatusSub");
+        var secondNote = $("secondNote");
+
+        // dots
+        var dotsEl = $("dots");
+        for (var i = 0; i < 10; i++){
+          var d = document.createElement("div");
+          d.className = "dot"; d.textContent = String(i + 1);
+          dotsEl.appendChild(d);
+        }
+        function renderDots(){
+          var kids = dotsEl.children;
+          for (var j = 0; j < 10; j++){
+            kids[j].className = "dot";
+            if (j < state.results.length){
+              kids[j].classList.add(state.results[j] === "won" ? "won" : "lost");
+            } else if (j === state.results.length && !state.finished){
+              kids[j].classList.add("now");
+            }
+          }
+        }
+
+        // ---------- selection ----------
+        function selectCourse(c){
+          if (state.busy || state.finished) return;
+          state.course = c;
+          document.querySelectorAll(".zone").forEach(function(z){
+            z.classList.toggle("sel", z.getAttribute("data-course") === c);
+          });
+          document.querySelectorAll(".course-btn").forEach(function(b){
+            b.classList.toggle("sel", b.getAttribute("data-course") === c);
+          });
+          updateOdds();
+        }
+        function selectSpeed(s){
+          if (state.busy || state.finished || state.phase === "second") return;
+          state.speed = s;
+          document.querySelectorAll(".speed-btn").forEach(function(b){
+            b.classList.toggle("sel", Number(b.getAttribute("data-speed")) === s);
+          });
+          updateOdds();
+        }
+        document.querySelectorAll(".course-btn").forEach(function(b){
+          b.addEventListener("click", function(){ selectCourse(b.getAttribute("data-course")); });
+        });
+        document.querySelectorAll(".zone").forEach(function(z){
+          z.addEventListener("click", function(){ selectCourse(z.getAttribute("data-course")); });
+          z.addEventListener("keydown", function(e){
+            if (e.key === "Enter" || e.key === " "){ e.preventDefault(); selectCourse(z.getAttribute("data-course")); }
+          });
+        });
+        document.querySelectorAll(".speed-btn").forEach(function(b){
+          b.addEventListener("click", function(){ selectSpeed(Number(b.getAttribute("data-speed"))); });
+        });
+
+        function updateOdds(){
+          if (state.phase === "second"){
+            $("oddIn").innerHTML = "90<small>%</small>";
+            $("oddAce").innerHTML = "—";
+            $("oddWin").innerHTML = "51.0<small>%</small>";
+          } else {
+            $("oddIn").innerHTML = String(Math.round(IN_RATE[state.speed] * 100)) + "<small>%</small>";
+            $("oddAce").innerHTML = String(Math.round(ACE_RATE[state.speed] * 100)) + "<small>%</small>";
+            $("oddWin").innerHTML = fmtPct(winIfIn(state.course, state.speed)).replace("%","") + "<small>%</small>";
+          }
+        }
+
+        function updateScore(){
+          $("scoreWon").textContent = String(state.won);
+          var need = Math.max(0, 7 - state.won);
+          var left = 10 - state.played;
+          var meta;
+          if (state.finished){
+            meta = state.won >= 7 ? "サービスゲームをキープ！" : "あと" + (7 - state.won) + "ポイント届かず…";
+          } else if (need === 0){
+            meta = "キープ確定！<br />残り" + left + "ポイント（" + state.played + "消化）";
+          } else if (need > left){
+            meta = "キープは消滅…<br />残り" + left + "ポイント（" + state.played + "消化）";
+          } else {
+            meta = "あと" + need + "ポイントでキープ<br />残り" + left + "ポイント（" + state.played + "消化）";
+          }
+          $("scoreMeta").innerHTML = meta;
+          renderDots();
+          $("lsFirst").textContent = state.firstIn + "/" + state.firstAtt;
+          $("lsAce").textContent = state.aces + "本";
+          $("lsWinner").textContent = state.winners + "本";
+          $("lsDf").textContent = state.doubleFaults + "回";
+        }
+
+        function setPhaseUI(){
+          var second = state.phase === "second";
+          serveStatus.classList.toggle("second", second);
+          secondNote.classList.toggle("show", second);
+          document.querySelectorAll(".speed-btn").forEach(function(b){ b.disabled = second; });
+          if (second){
+            serveStatus.childNodes[0].textContent = "セカンドサーブ ";
+            serveStatusSub.textContent = "フォルトのあとは安全運転。速度は自動で抑えられます（コースはそのまま）";
+            serveBtn.textContent = "セカンドサーブを打つ";
+          } else {
+            serveStatus.childNodes[0].textContent = "ファーストサーブ ";
+            serveStatusSub.textContent = "コースと速度を選んで「サーブを打つ」を押そう";
+            serveBtn.textContent = "サーブを打つ";
+          }
+          serveBtn.classList.remove("next");
+          updateOdds();
+        }
+
+        function showResult(kind, main, sub){
+          resultBox.className = "result show " + kind;
+          resultMain.textContent = main;
+          resultSub.textContent = sub;
+        }
+        function hideResult(){
+          resultBox.className = "result";
+        }
+
+        // ---------- ball animation ----------
+        var animId = null;
+        function animateBall(tx, ty, opts, done){
+          opts = opts || {};
+          var dur = opts.dur || 620;
+          var hitNet = !!opts.net;
+          var start = null;
+          var sx = SERVER.x, sy = SERVER.y;
+          var peak = opts.peak || 90; // arc height
+          faultMark.style.display = "none";
+          function frame(ts){
+            if (!start) start = ts;
+            var t = Math.min(1, (ts - start) / dur);
+            var e = 1 - Math.pow(1 - t, 2);
+            var x = sx + (tx - sx) * e;
+            var y = sy + (ty - sy) * e - Math.sin(t * Math.PI) * peak * (hitNet ? 0.4 : 1);
+            ball.setAttribute("cx", x.toFixed(1));
+            ball.setAttribute("cy", y.toFixed(1));
+            ball.setAttribute("r", String(9 - 2.5 * Math.sin(t * Math.PI)));
+            if (t < 1){ animId = requestAnimationFrame(frame); }
+            else {
+              ball.setAttribute("r", "9");
+              if (opts.mark){
+                faultMark.setAttribute("transform", "translate(" + tx + "," + ty + ")");
+                faultMark.style.display = "";
+              }
+              done && done();
+            }
+          }
+          animId = requestAnimationFrame(frame);
+        }
+        function resetBall(){
+          if (animId) cancelAnimationFrame(animId);
+          ball.setAttribute("cx", SERVER.x);
+          ball.setAttribute("cy", SERVER.y);
+          ball.setAttribute("r", "9");
+          faultMark.style.display = "none";
+        }
+
+        // ---------- serve resolution ----------
+        function resolveFirst(){
+          var speed = state.speed, course = state.course;
+          state.firstAtt++;
+          var target = ZONE_POS[course];
+          // fault?
+          if (Math.random() >= IN_RATE[speed]){
+            // fault: net or long, 50/50 visual
+            if (Math.random() < 0.5){
+              animateBall(160 + (Math.random() * 30 - 15), 216, { net: true, dur: 480, mark: true }, function(){
+                onFault(false);
+              });
+            } else {
+              animateBall(target.x + (Math.random() * 24 - 12), 34, { dur: 640, mark: true }, function(){
+                onFault(false);
+              });
+            }
+            updateScore();
+            return;
+          }
+          state.firstIn++;
+          animateBall(target.x, target.y, { dur: 560 }, function(){
+            var r = Math.random();
+            var ace = ACE_RATE[speed], unret = UNRET_RATE[speed];
+            var pWin = winIfIn(course, speed);
+            if (r < ace){
+              state.aces++;
+              endPoint(true, "win", "サービスエース！",
+                COURSE_NAME[course] + "へ " + speed + "km/h。相手はラケットに触れなかった！");
+            } else if (r < unret){
+              state.winners++;
+              endPoint(true, "win", "サービスウィナー",
+                "相手が返せなかった（アンスリターンド）。" + COURSE_NAME[course] + "への " + speed + "km/h が効いた。");
+            } else {
+              var rallyWin = (pWin - unret) / (1 - unret);
+              if (Math.random() < rallyWin){
+                endPoint(true, "win", "ラリーの末ポイント獲得",
+                  "返球されたが、ラリーを制した。" + COURSE_NAME[course] + "へのサーブが起点になった。");
+              } else {
+                endPoint(false, "lose", "返球されてポイントを失った",
+                  "サーブは入ったが、ラリーで押し切られた。");
+              }
+            }
+            updateScore();
+          });
+          updateScore();
+        }
+
+        function resolveSecond(){
+          var course = state.course;
+          state.secondAtt++;
+          var target = ZONE_POS[course];
+          if (Math.random() >= SECOND_IN){
+            if (Math.random() < 0.5){
+              animateBall(160 + (Math.random() * 30 - 15), 216, { net: true, dur: 480, mark: true }, function(){
+                onFault(true);
+              });
+            } else {
+              animateBall(target.x + (Math.random() * 24 - 12), 34, { dur: 640, mark: true }, function(){
+                onFault(true);
+              });
+            }
+            updateScore();
+            return;
+          }
+          state.secondIn++;
+          animateBall(target.x, target.y, { dur: 560 }, function(){
+            if (Math.random() < SECOND_WIN){
+              state.secondWonPts++;
+              endPoint(true, "win", "ラリーの末ポイント獲得",
+                "セカンドサーブからラリーを制した（セカンド取得率はツアー平均51.0%）。");
+            } else {
+              endPoint(false, "lose", "返球されてポイントを失った",
+                "セカンドサーブを攻められ、ラリーで失点した。");
+            }
+            updateScore();
+          });
+          updateScore();
+        }
+
+        function onFault(isSecond){
+          state.busy = false;
+          if (!isSecond){
+            state.phase = "second";
+            showResult("fault", "フォルト",
+              "ファーストサーブが入らなかった。次はセカンドサーブ（成功率90%・モデル値）。コースはそのまま、速度は自動で抑えられます。");
+            setPhaseUI();
+            serveBtn.disabled = false;
+            updateScore();
+          } else {
+            state.doubleFaults++;
+            endPoint(false, "lose", "ダブルフォルト",
+              "セカンドサーブもフォルト。ポイントを失った。");
+            updateScore();
+          }
+        }
+
+        function endPoint(wonPoint, kind, main, sub){
+          state.busy = false;
+          state.pointOver = true;
+          if (wonPoint){
+            state.won++;
+            if (state.phase === "first") state.firstWonPts++;
+          }
+          state.results.push(wonPoint ? "won" : "lost");
+          state.played++;
+          showResult(kind, main, sub + "（" + state.played + "ポイント目 終了）");
+          updateScore();
+          if (state.played >= 10){
+            state.finished = true;
+            serveBtn.textContent = "結果を見る";
+            serveBtn.classList.add("next");
+          } else {
+            serveBtn.textContent = "次のポイントへ";
+            serveBtn.classList.add("next");
+          }
+          serveBtn.disabled = false;
+        }
+
+        function nextPoint(){
+          state.phase = "first";
+          state.pointOver = false;
+          resetBall();
+          hideResult();
+          setPhaseUI();
+          updateScore();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function showFinal(){
+          $("playArea").style.display = "none";
+          var fa = $("finalArea");
+          fa.classList.add("show");
+          var keep = state.won >= 7;
+          $("finalCard").classList.toggle("fail", !keep);
+          $("finalPoints").textContent = String(state.won);
+          $("finalVerdict").textContent = keep ? "サービスゲームをキープ！" : "ブレークされてしまった…";
+          $("finalNote").textContent = keep
+            ? "クリア条件（7ポイント以上）を達成。プロの平均（10本中6.4本）も上回りました。"
+            : "クリア条件は7ポイント以上。プロの平均は10本中6.4本です。コースと速度の配分を変えて再挑戦してみよう。";
+          $("cmpFirstIn").textContent = state.firstAtt ? fmtPct(state.firstIn / state.firstAtt) : "—";
+          $("cmpAces").textContent = state.aces + "本";
+          $("cmpFirstWin").textContent = state.firstIn ? fmtPct(state.firstWonPts / state.firstIn) : "—";
+          $("cmpSecondWin").textContent = state.secondIn ? fmtPct(state.secondWonPts / state.secondIn) : "—";
+          $("cmpAllWin").textContent = fmtPct(state.won / 10);
+          updateScore();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        serveBtn.addEventListener("click", function(){
+          if (state.busy) return;
+          if (state.finished){ showFinal(); return; }
+          if (state.pointOver){ nextPoint(); return; }
+          state.busy = true;
+          serveBtn.disabled = true;
+          hideResult();
+          resetBall();
+          if (state.phase === "first") resolveFirst(); else resolveSecond();
+          // re-enable after animation if still mid-point (fault -> second serve)
+          var watcher = setInterval(function(){
+            if (!state.busy){
+              serveBtn.disabled = false;
+              clearInterval(watcher);
+            }
+          }, 120);
+        });
+
+        $("againBtn").addEventListener("click", function(){
+          state = freshState();
+          $("finalArea").classList.remove("show");
+          $("playArea").style.display = "";
+          resetBall();
+          hideResult();
+          // restore selections UI
+          document.querySelectorAll(".zone").forEach(function(z){
+            z.classList.toggle("sel", z.getAttribute("data-course") === state.course);
+          });
+          document.querySelectorAll(".course-btn").forEach(function(b){
+            b.classList.toggle("sel", b.getAttribute("data-course") === state.course);
+          });
+          document.querySelectorAll(".speed-btn").forEach(function(b){
+            b.classList.toggle("sel", Number(b.getAttribute("data-speed")) === state.speed);
+            b.disabled = false;
+          });
+          serveBtn.disabled = false;
+          setPhaseUI();
+          updateScore();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        // ---------- init ----------
+        selectCourse("wide");
+        selectSpeed(180);
+        setPhaseUI();
+        updateScore();
+      })();
+    </script>
+  </body>
+</html>
